@@ -1,3 +1,4 @@
+-- Resets the backend
 drop type if exists public.account_type cascade;
 drop type if exists public.class_role cascade;
 drop table if exists public.profiles cascade;
