@@ -12,7 +12,7 @@ export default function AssignmentList({ assignments, onToggle }) {
       {assignments.map((a) => (
         <li key={a.id} className={a.done ? "assignment done" : "assignment"}>
           <label className="assignment-check">
-            <input type="checkbox" checked={a.done} onChange={() => onToggle(a.id)} />
+            <input type="checkbox" checked={a.done} onChange={(e) => onToggle(a.id, e)} />
             <span className="assignment-info">
               <span className="assignment-title">{a.title}</span>
               <span className="assignment-meta">

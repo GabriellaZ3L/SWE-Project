@@ -6,6 +6,8 @@ import Dashboard from "./pages/Dashboard.jsx";
 import Announcements from "./pages/Announcements.jsx";
 import Profile from "./pages/Profile.jsx";
 import AuthPage from "./pages/AuthPage.jsx";
+import Confetti from "./components/Confetti.jsx";
+import { makeBurst } from "./components/confettiBurst.js";
 import * as sample from "./data/sampleData.js";
 
 export default function App() {
@@ -17,6 +19,7 @@ export default function App() {
   const [assignments, setAssignments] = useState(sample.assignments);
   const [announcements, setAnnouncements] = useState(sample.announcements);
   const [achievements, setAchievements] = useState([]);
+  const [bursts, setBursts] = useState([]); // Confetti bursts currently playing
 
   // Checks whos logged in
   useEffect(function() {
@@ -79,7 +82,7 @@ export default function App() {
   }
   // Check or uncheck an assignment.
   // Finishing on time earns points. Unchecking takes them back.
-  function toggleAssignment(id) {
+  function toggleAssignment(id, event) {
     const item = assignments.find((a) => a.id === id);
     const onTime = item.dueInDays >= 0;
 
@@ -87,6 +90,20 @@ export default function App() {
       setPoints(item.done ? points - item.points : points + item.points);
     }
     setAssignments(assignments.map((a) => (a.id === id ? { ...a, done: !a.done } : a)));
+
+    if (!item.done && event) {
+      celebrate(event.target, onTime ? "full" : "small");
+    }
+  }
+
+  // Plays a confetti burst from the given element, then removes it once the animation ends.
+  function celebrate(element, size) {
+    const box = element.getBoundingClientRect();
+    const burst = makeBurst(box.left + box.width / 2, box.top + box.height / 2, size);
+    setBursts((current) => [...current, burst]);
+    setTimeout(() => {
+      setBursts((current) => current.filter((b) => b.id !== burst.id));
+    }, 1300);
   }
 
   function markRead(id) {
@@ -141,6 +158,10 @@ if (!user) {
           />
         )}
       </main>
+
+      {bursts.map((b) => (
+        <Confetti key={b.id} burst={b} />
+      ))}
     </div>
   );
 }
