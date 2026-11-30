@@ -9,9 +9,37 @@
   --urgent: #b4442f;        /* "Due Today" / Overdue */
   --radius: 12px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --confetti-1: var(--accent); /* Confetti colors */
+  --confetti-2: #e8b33a;
+  --confetti-3: #e0715a;
+  --confetti-4: #5b8fd9;
 }
 
 * { box-sizing: border-box; }
+
+/* Confetti: each piece flies out in its own direction (--dx, --dy), spins, and fades */
+.confetti {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.confetti-piece {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  animation: confetti-fly 1.2s cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+}
+
+@keyframes confetti-fly {
+  from { transform: translate(-50%, -50%) rotate(0deg); opacity: 1; }
+  to   { transform: translate(var(--dx), calc(var(--dy) + 90px)) rotate(var(--spin)); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti { display: none; }
+}
 
 body {
   margin: 0;
