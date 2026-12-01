@@ -19,6 +19,8 @@ export default function App() {
   const [assignments, setAssignments] = useState(sample.assignments);
   const [announcements, setAnnouncements] = useState(sample.announcements);
   const [achievements, setAchievements] = useState([]);
+  const [streak, setStreak] = useState(0);
+  const [completed, setCompleted] = useState(0);
   const [bursts, setBursts] = useState([]); // Confetti bursts currently playing
 
   // Checks whos logged in
@@ -33,6 +35,11 @@ export default function App() {
       // Else, no one is logged in. Set to null.
       else {
         setUser(null);
+        setName("");
+        setPoints(0);
+        setRole("");
+        setStreak(0);
+        setCompleted(0);
       }
     }
     checkUser();
@@ -44,6 +51,11 @@ export default function App() {
       // Else, no one is logged in. Set to null.
       else {
         setUser(null);
+        setName("");
+        setPoints(0);
+        setRole("");
+        setStreak(0);
+        setCompleted(0);
         }
       }
     const checkStop= supabase.auth.onAuthStateChange(handleChange);
@@ -55,8 +67,6 @@ export default function App() {
     // Whenever the logged-in user changes, load their name and points.
   useEffect(() => {
     if (!user) {
-      setName(""); // logged out: clear the name
-      setPoints(0);
       return;
     }
 
@@ -66,6 +76,8 @@ export default function App() {
       setName(progress.name);
       setPoints(progress.points);
       setRole(progress.role);
+      setStreak(progress.streak);
+      setCompleted(progress.completed);
       setAchievements(await getAchievements());
     }
 
@@ -128,7 +140,7 @@ if (!user) {
       <main className="main">
         {page === "dashboard" && (
           <Dashboard
-            student={{...sample.student, name: name || user.email}}
+            student={{...sample.student, name: name || user.email, streak}}
             points={points}
             stages={sample.creatureStages}
             assignments={assignments}
@@ -149,7 +161,7 @@ if (!user) {
         {page === "profile" && (
           <Profile
             student={sample.student}
-            profile={{ ...sample.profile, fullName: name || user.email, email: user.email }}
+            profile={{ ...sample.profile, fullName: name || user.email, email: user.email, completed }}
             onRename={rename}
             points={points}
             stages={sample.creatureStages}
