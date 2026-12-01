@@ -32,6 +32,7 @@ function getStageIndex(points, stages) {
 //   );
 // }
 
+
 // Shows the picture for the student's current stage.
 function Creature({ stage }) {
   // If there are more stages than pictures, keep showing the last picture

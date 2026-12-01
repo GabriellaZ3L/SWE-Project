@@ -36,14 +36,20 @@ export async function logout(){
 export async function getProgress() {
   const { data, error } = await supabase
     .from("user_progress")
-    .select("display_name, points, role")
+    .select("display_name, points, role, current_streak, tasks_done")
     .single();
 
   if (error) {
     console.error(error);
     return null;
   }
-  return { name: data.display_name, points: data.points ?? 0, role: data.role };
+  return {
+    name: data.display_name,
+    points: data.points ?? 0,
+    role: data.role,
+    streak: data.current_streak ?? 0,
+    completed: data.tasks_done ?? 0,
+  };
 }
 
 // Update user's display name in profiles table when changed

@@ -1,5 +1,5 @@
-// SAMPLE DATA
-// This is fake data so the UI works before the database is connected.
+// DEMO FALLBACK DATA
+// Used for screens that are not yet backed by Supabase tables.
 
 export const student = {
   name: "Alex",
@@ -10,8 +10,8 @@ export const student = {
 // Creature growth stages. "minPoints" = points needed to reach that stage.
 export const creatureStages = [
   { name: "Sprout", minPoints: 0 },
-  { name: "Buddy", minPoints: 50 },
-  { name: "Champion", minPoints: 120 },
+  { name: "Buddy", minPoints: 300 },
+  { name: "Champion", minPoints: 600 },
 ];
 
 // dueInDays: 0 = due today, 1 = tomorrow, negative = overdue.
