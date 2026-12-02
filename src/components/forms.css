@@ -1,0 +1,40 @@
+/* Form styles for Teachers and TAs
+   Text boxes reuse .input, .field and .field-error from auth.css */
+
+.staff-form { margin-bottom: 16px; }
+.staff-form h2 { margin-bottom: 14px; }
+.staff-form h3 { font-size: 0.95rem; margin: 0 0 12px; }
+
+/* The assignment form sits inside a card, so it gets a tinted box instead */
+.staff-form.inline {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.form-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 0 12px; }
+.form-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+
+textarea.input { resize: vertical; min-height: 96px; line-height: 1.5; }
+select.input { cursor: pointer; }
+
+.check-row { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; cursor: pointer; margin-bottom: 16px; }
+.check-row input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+.form-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+/* Same as the Cancel button on the Profile page, so it works everywhere */
+.btn-secondary {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .form-grid,
+  .form-grid.three { grid-template-columns: 1fr; }
+}
