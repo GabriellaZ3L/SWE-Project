@@ -1,11 +1,31 @@
 // The navigation menu. On phones the CSS turns it into a bar along the top.
-const links = [
-  { id: "dashboard", label: "Dashboard", icon: "▦" },
-  { id: "announcements", label: "Announcements", icon: "✉" },
-  { id: "profile", label: "Profile", icon: "◉" },
-];
+// Each role (student, teacher, TA) gets its own set of links.
+import "./sidebar.css";
 
-export default function Sidebar({ page, onNavigate, unreadCount, username, role, onLogout }) {
+const linksByView = {
+  student: [
+    { id: "dashboard", label: "Dashboard", icon: "▦" },
+    { id: "announcements", label: "Announcements", icon: "✉" },
+    { id: "profile", label: "Profile", icon: "◉" },
+  ],
+  teacher: [
+    { id: "dashboard", label: "Dashboard", icon: "▦" },
+    { id: "announcements", label: "Announcements", icon: "✉" },
+    { id: "students", label: "Student progress", icon: "☰" },
+    { id: "profile", label: "Profile", icon: "◉" },
+  ],
+  ta: [
+    { id: "dashboard", label: "Dashboard", icon: "▦" },
+    { id: "announcements", label: "Announcements", icon: "✉" },
+    { id: "profile", label: "Profile", icon: "◉" },
+  ],
+};
+
+const viewLabels = { student: "Student", teacher: "Teacher", ta: "TA" };
+
+export default function Sidebar({ page, onNavigate, unreadCount, username, onLogout, view = "student", onTestView }) {
+  const links = linksByView[view];
+
   return (
     <nav className="sidebar">
       <div className="brand">TimeQuest</div>
@@ -19,7 +39,7 @@ export default function Sidebar({ page, onNavigate, unreadCount, username, role,
             >
               <span className="nav-icon" aria-hidden="true">{link.icon}</span>
               {link.label}
-              {link.id === "announcements" && unreadCount > 0 && (
+              {link.id === "announcements" && view === "student" && unreadCount > 0 && (
                 <span className="badge">{unreadCount}</span>
               )}
             </button>
@@ -28,12 +48,25 @@ export default function Sidebar({ page, onNavigate, unreadCount, username, role,
       </ul>
 
       <div className="sidebar-user">
-        <div className="sidebar-who">
+        <span className="sidebar-who">
           <span className="sidebar-username">{username}</span>
-          {role && <span className="sidebar-role">{role}</span>}
-        </div>
+          <span className="role-pill">{viewLabels[view]}</span>
+        </span>
         <button className="btn-link" onClick={onLogout}>Log out</button>
       </div>
+
+      {/* FOR TESTING ONLY: switch views without changing your role in Supabase.
+          It only shows while running "npm run dev", never on the real website. */}
+      {import.meta.env.DEV && onTestView && (
+        <label className="test-view">
+          <span>View as (testing)</span>
+          <select value={view} onChange={(e) => onTestView(e.target.value)}>
+            <option value="student">Student</option>
+            <option value="teacher">Teacher</option>
+            <option value="ta">TA</option>
+          </select>
+        </label>
+      )}
     </nav>
   );
 }

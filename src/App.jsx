@@ -6,9 +6,19 @@ import Dashboard from "./pages/Dashboard.jsx";
 import Announcements from "./pages/Announcements.jsx";
 import Profile from "./pages/Profile.jsx";
 import AuthPage from "./pages/AuthPage.jsx";
+import StaffDashboard from "./pages/StaffDashboard.jsx";
+import Roster from "./pages/Roster.jsx";
 import Confetti from "./components/Confetti.jsx";
 import { makeBurst } from "./components/confettiBurst.js";
 import * as sample from "./data/sampleData.js";
+
+// Turns a due date like "2026-11-20" into "days from today" (0 = today, 1 = tomorrow).
+function daysUntil(dateText) {
+  const due = new Date(dateText + "T00:00");
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((due - today) / (1000 * 60 * 60 * 24));
+}
 
 export default function App() {
   const [user, setUser] = useState(null); // null = not logged in
@@ -22,6 +32,7 @@ export default function App() {
   const [streak, setStreak] = useState(0);
   const [completed, setCompleted] = useState(0);
   const [bursts, setBursts] = useState([]); // Confetti bursts currently playing
+  const [myClasses, setMyClasses] = useState(sample.classes); // Student's classes, each with its own creature + points
 
   // Checks whos logged in
   useEffect(function() {
@@ -99,7 +110,10 @@ export default function App() {
     const onTime = item.dueInDays >= 0;
 
     if (onTime) {
-      setPoints(item.done ? points - item.points : points + item.points);
+      const change = item.done ? -item.points : item.points;
+      setPoints(points + change);
+      // Points only go to the creature in THIS assignment's class
+      setMyClasses(myClasses.map((c) => (c.course === item.course ? { ...c, points: c.points + change } : c)));
     }
     setAssignments(assignments.map((a) => (a.id === id ? { ...a, done: !a.done } : a)));
 
@@ -126,7 +140,54 @@ export default function App() {
     setAnnouncements(announcements.map((n) => ({ ...n, read: true })));
   }
 
-  const unreadCount = announcements.filter((n) => !n.read).length;
+  // Student picks (or changes) the creature for one class.
+  // TODO (Supabase): save the choice so it's still there after logging out.
+  function chooseCreature(course, creatureId) {
+    setMyClasses(myClasses.map((c) => (c.course === course ? { ...c, creature: creatureId } : c)));
+  }
+
+  // Teacher or TA posts a new announcement.
+  // TODO (Supabase): save it to an announcements table so students see it.
+  function createAnnouncement({ course, title, body, pinned }) {
+    const newItem = {
+      id: Date.now(), // a simple unique id for now
+      course,
+      author: name || user.email,
+      title,
+      body,
+      postedAgo: "Just now",
+      pinned,
+      read: false,
+    };
+    setAnnouncements([newItem, ...announcements]);
+  }
+
+  // Teacher creates a new assignment.
+  // TODO (Supabase): save it to the tasks table.
+  function createAssignment({ course, title, dueDate, points }) {
+    const newItem = { id: Date.now(), title, course, dueInDays: daysUntil(dueDate), points, done: false };
+    const updated = [...assignments, newItem].sort((a, b) => a.dueInDays - b.dueInDays); // soonest first
+    setAssignments(updated);
+  }
+
+  // Which view to show, based on the role from Supabase. Supabase calls Teachers "professor".
+  const view = role === "professor" ? "teacher" : role === "ta" ? "ta" : "student";
+  const isStaff = view !== "student";
+
+  // FOR TESTING ONLY: lets the "View as" box in the Sidebar switch views.
+  function testView(newView) {
+    setRole(newView === "teacher" ? "professor" : newView);
+    setPage("dashboard");
+  }
+
+  // Only show assignments and announcements for this person's classes.
+  const myCourses = (isStaff ? sample.staffClasses : myClasses).map((c) => c.course);
+  const visibleAssignments = assignments.filter((a) => myCourses.includes(a.course));
+  const visibleAnnouncements = announcements
+    .filter((n) => myCourses.includes(n.course))
+    .map((n) => (isStaff ? { ...n, read: true } : n)); // "unread" only matters for students
+
+  const unreadCount = visibleAnnouncements.filter((n) => !n.read).length;
 
 // Nobody logged in? Show the login page instead of the app.
 if (!user) {
@@ -135,37 +196,68 @@ if (!user) {
 
   return (
     <div className="app">
-      <Sidebar page={page} onNavigate={setPage} unreadCount={unreadCount} username={name || user.email} role={role} onLogout={logout} />
+      <Sidebar
+        page={page}
+        onNavigate={setPage}
+        unreadCount={unreadCount}
+        username={name || user.email}
+        onLogout={logout}
+        view={view}
+        onTestView={testView}
+      />
 
       <main className="main">
-        {page === "dashboard" && (
+        {page === "dashboard" && !isStaff && (
           <Dashboard
             student={{...sample.student, name: name || user.email, streak}}
             points={points}
             stages={sample.creatureStages}
-            assignments={assignments}
-            announcements={announcements}
+            classes={myClasses}
+            onChooseCreature={chooseCreature}
+            assignments={visibleAssignments}
+            announcements={visibleAnnouncements}
             onToggle={toggleAssignment}
             onNavigate={setPage}
           />
         )}
 
+        {page === "dashboard" && isStaff && (
+          <StaffDashboard
+            name={name || user.email}
+            view={view}
+            classes={sample.staffClasses}
+            assignments={visibleAssignments}
+            announcements={visibleAnnouncements}
+            onCreateAssignment={createAssignment}
+            onNavigate={setPage}
+          />
+        )}
+
+        {page === "students" && view === "teacher" && (
+          <Roster classes={sample.staffClasses} roster={sample.roster} stages={sample.creatureStages} />
+        )}
+
         {page === "announcements" && (
           <Announcements
-            announcements={announcements}
+            announcements={visibleAnnouncements}
             onMarkRead={markRead}
             onMarkAllRead={markAllRead}
+            canPost={isStaff}
+            classes={sample.staffClasses}
+            onPost={createAnnouncement}
           />
         )}
 
         {page === "profile" && (
           <Profile
+            view={view}
             student={sample.student}
             profile={{ ...sample.profile, fullName: name || user.email, email: user.email, completed }}
             onRename={rename}
             points={points}
             stages={sample.creatureStages}
-            classes={sample.classes}
+            classes={myClasses}
+            onChooseCreature={chooseCreature}
             badges={achievements}
           />
         )}
