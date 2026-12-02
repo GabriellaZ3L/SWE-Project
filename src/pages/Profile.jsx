@@ -4,6 +4,7 @@ import { useState } from "react";
 import StatCard from "../components/StatCard.jsx";
 import ClassCreatures from "../components/ClassCreatures.jsx";
 import "./profile.css"; // styles that only this page uses
+import { THEMES } from "../theme.js";
 
 // Turns "Alex Morgan" into "AM" for the profile circle.
 function getInitials(name) {
@@ -28,7 +29,7 @@ function Toggle({ label, description, checked, onChange }) {
   );
 }
 
-export default function Profile({ view = "student", student, profile, onRename, points, stages, classes, onChooseCreature, badges }) {
+export default function Profile({ view = "student", student, profile, onRename, points, stages, classes, onChooseCreature, badges, theme, onChangeTheme }) {
   const isStudent = view === "student"; // Teachers and TAs see a shorter version of the page.
 
   // Notification settings. Later these could be saved to Supabase.
@@ -204,6 +205,35 @@ export default function Profile({ view = "student", student, profile, onRename, 
         )}
 
         <div className="side-column">
+
+          {/* Appearance */}
+          <section className="card">
+            <div className="card-header">
+              <h2>Appearance</h2>
+            </div>
+            <div className="theme-picker">
+              {THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={theme.color === t.id ? "theme-swatch active" : "theme-swatch"}
+                  onClick={() => onChangeTheme({ color: t.id })}
+                  aria-pressed={theme.color === t.id}
+                >
+                  <span className="theme-dot" style={{ background: t.color }} aria-hidden="true" />
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <div className="toggle-list">
+              <Toggle
+                label="Dark mode"
+                description="Darker colors that are easier on the eyes at night"
+                checked={theme.dark}
+                onChange={() => onChangeTheme({ dark: !theme.dark })}
+              />
+            </div>
+          </section>
 
           {/* Settings */}
           <section className="card">

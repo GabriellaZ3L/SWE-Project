@@ -11,6 +11,20 @@
   padding: 1px 8px;
 }
 
+/* Dark mode button next to "Log out" */
+.sidebar-actions { display: flex; align-items: center; gap: 8px; }
+.mode-button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+  cursor: pointer;
+}
+.mode-button:hover { border-color: var(--accent); color: var(--accent); }
+
 /* "View as (testing)" box. Only shows during npm run dev. */
 .test-view {
   display: flex;
