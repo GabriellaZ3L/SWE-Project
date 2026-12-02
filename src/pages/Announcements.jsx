@@ -42,7 +42,7 @@ export default function Announcements({ announcements, onMarkRead, onMarkAllRead
             + New announcement
           </button>
         )}
-        {!canPost && unread > 0 && unread > 0 && (
+        {!canPost && unread > 0 && (
           <button className="btn" onClick={onMarkAllRead}>
             Mark all as read
           </button>
