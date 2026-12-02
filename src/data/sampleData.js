@@ -99,8 +99,8 @@ export const profile = {
 export const classes = [
   { id: 1, course: "ENC 1101", name: "Writing & Rhetoric", instructor: "Dr. Okafor", onTime: 7, total: 8, creature: "cat", points: 340 },
   { id: 2, course: "MAC 2311", name: "Calculus I", instructor: "Prof. Rivera", onTime: 6, total: 6, creature: "creature2", points: 650 },
-  { id: 3, course: "CHM 2045", name: "General Chemistry", instructor: "TA Jordan", onTime: 5, total: 6, creature: "null", points: 120 },
-  { id: 4, course: "PSY 2012", name: "General Psychology", instructor: "Prof. Lin", onTime: 4, total: 4, creature: "null", points: 0 },
+  { id: 3, course: "CHM 2045", name: "General Chemistry", instructor: "TA Jordan", onTime: 5, total: 6, creature: null, points: 120 },
+  { id: 4, course: "PSY 2012", name: "General Psychology", instructor: "Prof. Lin", onTime: 4, total: 4, creature: null, points: 0 },
 ];
 
 // earned: true = unlocked, false = still locked (shown faded)
