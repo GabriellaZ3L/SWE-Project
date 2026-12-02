@@ -129,6 +129,24 @@
 .toggle:checked { background: var(--accent); }
 .toggle:checked::after { transform: translateX(18px); }
 
+/* Theme color buttons in the Appearance card */
+.theme-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.theme-swatch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.theme-swatch.active { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.theme-dot { width: 14px; height: 14px; border-radius: 50%; }
+
 /* Smaller Screens */
 @media (max-width: 900px) {
   .stats-row.profile-stats { grid-template-columns: repeat(2, 1fr); }

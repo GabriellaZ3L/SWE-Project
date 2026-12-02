@@ -23,7 +23,7 @@ const linksByView = {
 
 const viewLabels = { student: "Student", teacher: "Teacher", ta: "TA" };
 
-export default function Sidebar({ page, onNavigate, unreadCount, username, onLogout, view = "student", onTestView }) {
+export default function Sidebar({ page, onNavigate, unreadCount, username, onLogout, view = "student", onTestView, dark, onToggleDark }) {
   const links = linksByView[view];
 
   return (
@@ -52,7 +52,17 @@ export default function Sidebar({ page, onNavigate, unreadCount, username, onLog
           <span className="sidebar-username">{username}</span>
           <span className="role-pill">{viewLabels[view]}</span>
         </span>
-        <button className="btn-link" onClick={onLogout}>Log out</button>
+        <span className="sidebar-actions">
+          <button
+            className="mode-button"
+            onClick={onToggleDark}
+            aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+            title={dark ? "Light mode" : "Dark mode"}
+          >
+            {dark ? "☀" : "☾"}
+          </button>
+          <button className="btn-link" onClick={onLogout}>Log out</button>
+        </span>
       </div>
 
       {/* FOR TESTING ONLY: switch views without changing your role in Supabase.

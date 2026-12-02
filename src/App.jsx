@@ -11,6 +11,7 @@ import Roster from "./pages/Roster.jsx";
 import Confetti from "./components/Confetti.jsx";
 import { makeBurst } from "./components/confettiBurst.js";
 import * as sample from "./data/sampleData.js";
+import { loadTheme, saveTheme, applyTheme } from "./theme.js";
 
 // Turns a due date like "2026-11-20" into "days from today" (0 = today, 1 = tomorrow).
 function daysUntil(dateText) {
@@ -33,6 +34,15 @@ export default function App() {
   const [completed, setCompleted] = useState(0);
   const [bursts, setBursts] = useState([]); // Confetti bursts currently playing
   const [myClasses, setMyClasses] = useState(sample.classes); // Student's classes, each with its own creature + points
+  const [theme, setTheme] = useState(loadTheme); // { color, dark }, shared by the sidebar and Profile
+
+  // Updates the theme everywhere and remembers it for next time.
+  function changeTheme(changes) {
+    const next = { ...theme, ...changes };
+    setTheme(next);
+    saveTheme(next);
+    applyTheme(next);
+  }
 
   // Checks whos logged in
   useEffect(function() {
@@ -204,6 +214,8 @@ if (!user) {
         onLogout={logout}
         view={view}
         onTestView={testView}
+        dark={theme.dark}
+        onToggleDark={() => changeTheme({ dark: !theme.dark })}
       />
 
       <main className="main">
@@ -259,6 +271,8 @@ if (!user) {
             classes={myClasses}
             onChooseCreature={chooseCreature}
             badges={achievements}
+            theme={theme}
+            onChangeTheme={changeTheme}
           />
         )}
       </main>
