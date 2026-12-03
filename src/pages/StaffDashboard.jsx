@@ -23,9 +23,9 @@ export default function StaffDashboard({ name, view, classes, assignments, annou
   const latest = announcements.slice(0, 3); // only show the 3 newest
   const sortedAssignments = [...assignments].sort((a, b) => a.dueInDays - b.dueInDays); // soonest first
 
-  function handleCreate(newAssignment) {
-    onCreateAssignment(newAssignment);
-    setShowForm(false);
+  async function handleCreate(newAssignment) {
+    const error = await onCreateAssignment(newAssignment);
+    if (!error) setShowForm(false);
   }
 
   return (
@@ -87,7 +87,7 @@ export default function StaffDashboard({ name, view, classes, assignments, annou
             </div>
             <ul className="staff-list">
               {classes.map((c) => (
-                <li key={c.course} className="staff-row">
+                <li key={c.id} className="staff-row">
                   <span className="staff-row-info">
                     <span className="staff-row-title">{c.name}</span>
                     <span className="staff-row-meta">{c.course}</span>

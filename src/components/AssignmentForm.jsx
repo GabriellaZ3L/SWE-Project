@@ -3,7 +3,7 @@ import { useState } from "react";
 import "./forms.css";
 
 export default function AssignmentForm({ classes, onCreate, onCancel }) {
-  const [course, setCourse] = useState(classes[0]?.course ?? "");
+  const [classId, setClassId] = useState(classes[0]?.id ?? "");
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState(""); // looks like "2026-11-20"
   const [points, setPoints] = useState("20");
@@ -15,6 +15,7 @@ export default function AssignmentForm({ classes, onCreate, onCancel }) {
     // Check the inputs
     const found = {};
     const pointsNumber = Number(points);
+    if (!classId) found.classId = "Choose a class.";
     if (title.trim() === "") found.title = "Please add a title.";
     if (dueDate === "") found.dueDate = "Please pick a due date.";
     if (!Number.isInteger(pointsNumber) || pointsNumber < 0 || pointsNumber > 100) {
@@ -23,7 +24,7 @@ export default function AssignmentForm({ classes, onCreate, onCancel }) {
     setErrors(found);
     if (Object.keys(found).length > 0) return; // stop if there are errors
 
-    onCreate({ course, title: title.trim(), dueDate, points: pointsNumber });
+    onCreate({ classId, title: title.trim(), dueDate, points: pointsNumber });
   }
 
   return (
@@ -45,11 +46,12 @@ export default function AssignmentForm({ classes, onCreate, onCancel }) {
       <div className="form-grid three">
         <div className="field">
           <label htmlFor="asg-course">Class</label>
-          <select id="asg-course" className="input" value={course} onChange={(e) => setCourse(e.target.value)}>
+          <select id="asg-course" className="input" value={classId} onChange={(e) => setClassId(e.target.value)}>
             {classes.map((c) => (
-              <option key={c.course} value={c.course}>{c.course}</option>
+              <option key={c.id} value={c.id}>{c.course}</option>
             ))}
           </select>
+          {errors.classId && <p className="field-error">{errors.classId}</p>}
         </div>
 
         <div className="field">
@@ -81,7 +83,7 @@ export default function AssignmentForm({ classes, onCreate, onCancel }) {
 
       <div className="form-actions">
         <button type="button" className="btn-secondary" onClick={onCancel}>Cancel</button>
-        <button type="submit" className="btn">Create assignment</button>
+        <button type="submit" className="btn" disabled={classes.length === 0}>Create assignment</button>
       </div>
     </form>
   );

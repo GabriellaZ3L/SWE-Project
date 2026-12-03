@@ -11,6 +11,8 @@ drop policy if exists "profiles_insert_own" on public.profiles;
 drop policy if exists "profiles_update_own" on public.profiles;
 drop policy if exists "creature_options_select_authenticated" on public.creature_options;
 drop policy if exists "tasks_select_authenticated" on public.tasks;
+drop policy if exists "tasks_insert_staff" on public.tasks;
+drop policy if exists "tasks_update_own_staff" on public.tasks;
 drop policy if exists "completion_select_own" on public.completion;
 drop policy if exists "achievements_select_authenticated" on public.achievements;
 
@@ -39,11 +41,37 @@ for select
 to authenticated
 using (true);
 
+-- Any signed-in user can read tasks.
 create policy "tasks_select_authenticated"
 on public.tasks
 for select
 to authenticated
 using (true);
+
+-- Only professors and TAs can create tasks under their own user ID.
+create policy "tasks_insert_staff"
+on public.tasks
+for insert
+to authenticated
+with check (
+  author_id = auth.uid()
+  and public.user_role() in ('professor', 'ta')
+);
+
+-- Only professors and TAs can edit tasks they authored.
+-- USING checks the existing row; WITH CHECK validates the row after the edit.
+create policy "tasks_update_own_staff"
+on public.tasks
+for update
+to authenticated
+using (
+  author_id = auth.uid()
+  and public.user_role() in ('professor', 'ta')
+)
+with check (
+  author_id = auth.uid()
+  and public.user_role() in ('professor', 'ta')
+);
 
 create policy "completion_select_own"
 on public.completion
@@ -68,7 +96,8 @@ grant select on table public.profiles to authenticated;
 grant insert (id, display_name) on table public.profiles to authenticated;
 grant update (display_name) on table public.profiles to authenticated;
 grant select on table public.creature_options to authenticated;
-grant select on table public.tasks to authenticated;
+-- Table grants allow these operations; the policies above still filter row access.
+grant select, insert, update on table public.tasks to authenticated;
 grant select on table public.completion to authenticated;
 grant select on table public.achievements to authenticated;
 

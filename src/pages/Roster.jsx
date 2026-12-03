@@ -6,17 +6,24 @@ import { findCreature, getStageIndex } from "../data/creatures.js";
 import "./staff.css";
 
 export default function Roster({ classes, roster, stages }) {
-  const [course, setCourse] = useState(classes[0]?.course ?? "");
+  const [selectedClassId, setSelectedClassId] = useState("");
+  const classId = classes.some((classInfo) => classInfo.id === selectedClassId)
+    ? selectedClassId
+    : classes[0]?.id ?? "";
 
-  const students = roster.filter((s) => s.course === course);
+  const students = roster.filter((student) => student.classId === classId);
 
-  // Class averages for the stat boxes (0 if the class has no students yet)
-  const avgPoints = students.length
+  // Only calculate averages when progress data is available
+  const hasPoints = students.length > 0 && students.every((student) => Number.isFinite(student.points));
+  const hasOnTimeData = students.length > 0 && students.every(
+    (student) => Number.isFinite(student.onTime) && Number.isFinite(student.total) && student.total > 0
+  );
+  const avgPoints = hasPoints
     ? Math.round(students.reduce((sum, s) => sum + s.points, 0) / students.length)
-    : 0;
-  const avgOnTime = students.length
+    : "—";
+  const avgOnTime = hasOnTimeData
     ? Math.round((students.reduce((sum, s) => sum + s.onTime / s.total, 0) / students.length) * 100)
-    : 0;
+    : "—";
 
   return (
     <div className="page">
@@ -28,7 +35,7 @@ export default function Roster({ classes, roster, stages }) {
 
       <div className="filters">
         {classes.map((c) => (
-          <button key={c.course} className={course === c.course ? "chip active" : "chip"} onClick={() => setCourse(c.course)}>
+          <button key={c.id} className={classId === c.id ? "chip active" : "chip"} onClick={() => setSelectedClassId(c.id)}>
             {c.course}
           </button>
         ))}
@@ -53,22 +60,28 @@ export default function Roster({ classes, roster, stages }) {
             </thead>
             <tbody>
               {students.map((s) => {
-                const stage = stages[getStageIndex(s.points, stages)];
-                const creature = findCreature(s.creature);
+                const hasCreature = Boolean(s.creature);
+                const points = Number.isFinite(s.points) ? s.points : 0;
+                const stage = hasCreature ? stages[getStageIndex(points, stages)] : null;
+                const creature = hasCreature ? findCreature(s.creature) : null;
                 return (
-                  <tr key={s.id}>
+                  <tr key={`${s.classId}-${s.id}`}>
                     <td className="roster-name">{s.name}</td>
                     <td>
-                      <span className="roster-creature">
-                        <CreatureArt creatureId={s.creature} stage={getStageIndex(s.points, stages)} size={36} />
-                        <span>
-                          {creature ? creature.name : "Not chosen"}
-                          {creature && <span className="roster-stage">{stage.name}</span>}
+                      {creature && stage ? (
+                        <span className="roster-creature">
+                          <CreatureArt creatureId={s.creature} stage={getStageIndex(points, stages)} size={36} />
+                          <span>
+                            {creature.name}
+                            <span className="roster-stage">{stage.name}</span>
+                          </span>
                         </span>
-                      </span>
+                      ) : "Not connected yet"}
                     </td>
-                    <td className="num">{s.points}</td>
-                    <td className="num">{s.onTime}/{s.total}</td>
+                    <td className="num">{Number.isFinite(s.points) ? s.points : "—"}</td>
+                    <td className="num">
+                      {Number.isFinite(s.onTime) && Number.isFinite(s.total) ? `${s.onTime}/${s.total}` : "—"}
+                    </td>
                   </tr>
                 );
               })}
