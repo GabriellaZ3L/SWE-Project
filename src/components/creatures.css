@@ -1,0 +1,75 @@
+/* Creature styles (CreatureArt + ClassCreatures)
+   Uses the color variables from styles.css (var(--accent) etc.) */
+
+.creature-art { object-fit: contain; display: block; }
+
+/* "?" box for creatures that don't have art yet */
+.creature-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 2px dashed var(--border);
+  border-radius: 50%;
+  color: var(--muted);
+  background: var(--surface);
+  text-align: center;
+}
+.placeholder-mark { font-weight: 700; line-height: 1; }
+.placeholder-text { font-size: 0.65rem; line-height: 1.2; padding: 0 8px; }
+
+/* Grid of class cards */
+.creature-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+}
+.class-creature {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  min-width: 0;
+}
+.class-creature.choosing { border-style: dashed; }
+.cc-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; }
+.cc-class-name { font-weight: 600; font-size: 0.9rem; }
+.cc-art {
+  display: flex;
+  justify-content: center;
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 8px;
+  margin: 4px 0;
+}
+.cc-stage-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cc-creature-name { font-size: 0.85rem; color: var(--muted); }
+.cc-points { margin: 0; color: var(--muted); font-size: 0.8rem; }
+
+/* Picker */
+.cc-pick-title { margin: 6px 0 2px; font-size: 0.85rem; color: var(--muted); }
+.cc-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.cc-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+}
+.cc-option:hover { border-color: var(--accent); background: var(--accent-soft); }
+.cc-option.selected { border-color: var(--accent); }
+.cc-option-name { font-size: 0.72rem; font-weight: 600; line-height: 1.2; }
+.cc-cancel { align-self: flex-start; margin-top: 4px; }
+
+/* Space between the creatures card and the cards below it */
+.section-gap { margin-bottom: 20px; }

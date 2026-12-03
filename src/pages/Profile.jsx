@@ -1,8 +1,10 @@
-// The Profile page: who the student is, their stats, badges, classes, and settings.
+// The Profile page: who the user is, their stats, badges, classes, and settings.
+// Teachers and TAs see a shorter version (no points, badges, or creatures).
 import { useState } from "react";
 import StatCard from "../components/StatCard.jsx";
-import CreatureCard from "../components/CreatureCard.jsx";
+import ClassCreatures from "../components/ClassCreatures.jsx";
 import "./profile.css"; // styles that only this page uses
+import { THEMES } from "../theme.js";
 
 // Turns "Alex Morgan" into "AM" for the profile circle.
 function getInitials(name) {
@@ -27,7 +29,9 @@ function Toggle({ label, description, checked, onChange }) {
   );
 }
 
-export default function Profile({ student, profile, onRename, points, stages, classes, badges }) {
+export default function Profile({ view = "student", student, profile, onRename, points, stages, classes, onChooseCreature, badges, theme, onChangeTheme }) {
+  const isStudent = view === "student"; // Teachers and TAs see a shorter version of the page.
+
   // Notification settings. Later these could be saved to Supabase.
   const [settings, setSettings] = useState({
     reminders: true,
@@ -125,22 +129,34 @@ export default function Profile({ student, profile, onRename, points, stages, cl
               </button>
             </div>
           )}
-          <p className="subtitle">{profile.major} · {profile.year}</p>
+          <p className="subtitle">
+            {isStudent ? `${profile.major} · ${profile.year}` : view === "teacher" ? "Teacher" : "Teaching assistant"}
+          </p>
           <p className="profile-meta">
             {profile.email} · Member since {profile.memberSince}
           </p>
         </div>
       </section>
 
-      {/* Stats */}
+      {/* Stats (students only)*/}
+      {isStudent && (
       <section className="stats-row profile-stats">
         <StatCard label="Points" value={points} note="Redeemable" />
         <StatCard label="Current streak" value={student.streak} note={`Best: ${profile.bestStreak}`} />
         <StatCard label="On-time rate" value={`${profile.onTimeRate}%`} note="all classes" />
         <StatCard label="Completed" value={profile.completed} note="assignments" />
       </section>
+      )}
+
+      {/* Creatures, one per class (students only) */}
+      {isStudent && (
+        <div className="section-gap">
+          <ClassCreatures classes={classes} stages={stages} onChoose={onChooseCreature} />
+        </div>
+      )}
 
       <div className="dashboard-grid">
+        {isStudent && (
         <div className="side-column">
           {/* Badges */}
           <section className="card">
@@ -186,9 +202,38 @@ export default function Profile({ student, profile, onRename, points, stages, cl
             </ul>
           </section>
         </div>
+        )}
 
         <div className="side-column">
-          <CreatureCard points={points} stages={stages} />
+
+          {/* Appearance */}
+          <section className="card">
+            <div className="card-header">
+              <h2>Appearance</h2>
+            </div>
+            <div className="theme-picker">
+              {THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={theme.color === t.id ? "theme-swatch active" : "theme-swatch"}
+                  onClick={() => onChangeTheme({ color: t.id })}
+                  aria-pressed={theme.color === t.id}
+                >
+                  <span className="theme-dot" style={{ background: t.color }} aria-hidden="true" />
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <div className="toggle-list">
+              <Toggle
+                label="Dark mode"
+                description="Darker colors that are easier on the eyes at night"
+                checked={theme.dark}
+                onChange={() => onChangeTheme({ dark: !theme.dark })}
+              />
+            </div>
+          </section>
 
           {/* Settings */}
           <section className="card">
