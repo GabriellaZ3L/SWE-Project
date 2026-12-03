@@ -18,8 +18,9 @@ export default function Announcements({ announcements, onMarkRead, onMarkAllRead
 
   const unread = announcements.filter((n) => !n.read).length;
 
-    function handlePost(newAnnouncement) {
-    onPost(newAnnouncement);
+  async function handlePost(newAnnouncement) {
+    const error = await onPost(newAnnouncement);
+    if (error) return;
     setShowForm(false);
     setFilter("All"); // make sure the new post is visible
   }

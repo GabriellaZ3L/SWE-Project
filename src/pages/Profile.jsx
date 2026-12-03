@@ -6,6 +6,38 @@ import ClassCreatures from "../components/ClassCreatures.jsx";
 import "./profile.css"; // styles that only this page uses
 import { THEMES } from "../theme.js";
 
+const DEFAULT_NOTIFICATION_SETTINGS = {
+  reminders: true,
+  announcements: true,
+  weeklySummary: false,
+};
+
+// Keep notification choices in this browser, separated by signed-in user.
+function loadNotificationSettings(userId) {
+  try {
+    const saved = localStorage.getItem(`timequest:notifications:${userId}`);
+    if (!saved) {
+      return { settings: { ...DEFAULT_NOTIFICATION_SETTINGS }, error: "" };
+    }
+
+    const settings = JSON.parse(saved);
+    if (
+      typeof settings.reminders !== "boolean"
+      || typeof settings.announcements !== "boolean"
+      || typeof settings.weeklySummary !== "boolean"
+    ) {
+      throw new Error("Saved notification settings are incomplete");
+    }
+
+    return { settings, error: "" };
+  } catch (error) {
+    return {
+      settings: { ...DEFAULT_NOTIFICATION_SETTINGS },
+      error: `Notification settings could not be loaded: ${error.message}`,
+    };
+  }
+}
+
 // Turns "Alex Morgan" into "AM" for the profile circle.
 function getInitials(name) {
   return name
@@ -14,6 +46,16 @@ function getInitials(name) {
     .join("")
     .slice(0, 2)
     .toUpperCase();
+}
+
+// Show the account creation month and year instead of sample profile text.
+function formatMemberSince(createdAt) {
+  const date = new Date(createdAt);
+  if (!createdAt || Number.isNaN(date.getTime())) {
+    return "Unknown";
+  }
+
+  return date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
 }
 
 // An on/off switch. It's really a checkbox styled to look like a switch (see profile.css).
@@ -29,19 +71,38 @@ function Toggle({ label, description, checked, onChange }) {
   );
 }
 
-export default function Profile({ view = "student", student, profile, onRename, points, stages, classes, onChooseCreature, badges, theme, onChangeTheme }) {
+export default function Profile({
+  view = "student",
+  student,
+  profile,
+  userId,
+  onRename,
+  points,
+  stages,
+  classes,
+  classProgressAvailable,
+  onChooseCreature,
+  badges,
+  theme,
+  onChangeTheme,
+}) {
   const isStudent = view === "student"; // Teachers and TAs see a shorter version of the page.
 
-  // Notification settings. Later these could be saved to Supabase.
-  const [settings, setSettings] = useState({
-    reminders: true,
-    announcements: true,
-    weeklySummary: false,
-  });
+  const [notificationState, setNotificationState] = useState(() => loadNotificationSettings(userId));
+  const settings = notificationState.settings;
 
-  // Flip one setting on or off, keeping the others the same.
+  // Save a changed setting so it stays selected after leaving the page or reloading.
   function toggleSetting(name) {
-    setSettings({ ...settings, [name]: !settings[name] });
+    const nextSettings = { ...settings, [name]: !settings[name] };
+    try {
+      localStorage.setItem(`timequest:notifications:${userId}`, JSON.stringify(nextSettings));
+      setNotificationState({ settings: nextSettings, error: "" });
+    } catch (error) {
+      setNotificationState({
+        settings: nextSettings,
+        error: `Setting changed for this visit, but could not be saved: ${error.message}`,
+      });
+    }
   }
 
   // Edit Username on Profile Page
@@ -92,7 +153,29 @@ export default function Profile({ view = "student", student, profile, onRename, 
     setEditing(false); // Close the box if the name was saved successfully.
   }
 
+  // Sum class totals first so the rate is weighted by assignments, not by class size.
+  // Sample fallback classes may have numbers, but those numbers are not the signed-in user's progress
+  const hasClassProgress = classProgressAvailable
+    && classes.length > 0
+    && classes.every((classInfo) =>
+      Number.isFinite(classInfo.onTime) && Number.isFinite(classInfo.total)
+    );
+  const classTotals = classes.reduce(
+    (totals, classInfo) => ({
+      onTime: totals.onTime + (Number.isFinite(classInfo.onTime) ? classInfo.onTime : 0),
+      total: totals.total + (Number.isFinite(classInfo.total) ? classInfo.total : 0),
+    }),
+    { onTime: 0, total: 0 }
+  );
+  const onTimeRate = hasClassProgress && classTotals.total > 0
+    ? Math.round((classTotals.onTime / classTotals.total) * 100)
+    : null;
   const earnedCount = badges.filter((b) => b.earned).length;
+  const roleNames = {
+    student: "Student",
+    professor: "Professor",
+    ta: "Teaching assistant",
+  };
 
   return (
     <div className="page">
@@ -129,11 +212,9 @@ export default function Profile({ view = "student", student, profile, onRename, 
               </button>
             </div>
           )}
-          <p className="subtitle">
-            {isStudent ? `${profile.major} · ${profile.year}` : view === "teacher" ? "Teacher" : "Teaching assistant"}
-          </p>
+          <p className="subtitle">{roleNames[profile.role] || "TimeQuest member"}</p>
           <p className="profile-meta">
-            {profile.email} · Member since {profile.memberSince}
+            {profile.email} · Member since {formatMemberSince(profile.memberSince)}
           </p>
         </div>
       </section>
@@ -142,8 +223,12 @@ export default function Profile({ view = "student", student, profile, onRename, 
       {isStudent && (
       <section className="stats-row profile-stats">
         <StatCard label="Points" value={points} note="Redeemable" />
-        <StatCard label="Current streak" value={student.streak} note={`Best: ${profile.bestStreak}`} />
-        <StatCard label="On-time rate" value={`${profile.onTimeRate}%`} note="all classes" />
+        <StatCard label="Current streak" value={student.streak} note="on-time assignments in a row" />
+        <StatCard
+          label="On-time rate"
+          value={onTimeRate === null ? "—" : `${onTimeRate}%`}
+          note={hasClassProgress ? (classTotals.total > 0 ? "all classes" : "no assignments yet") : "class data unavailable"}
+        />
         <StatCard label="Completed" value={profile.completed} note="assignments" />
       </section>
       )}
@@ -183,15 +268,27 @@ export default function Profile({ view = "student", student, profile, onRename, 
             </div>
             <ul className="class-list">
               {classes.map((c) => {
-                const percent = Math.round((c.onTime / c.total) * 100);
+                const hasProgress = classProgressAvailable
+                  && Number.isFinite(c.onTime)
+                  && Number.isFinite(c.total);
+                const percent = hasProgress && c.total > 0
+                  ? Math.round((c.onTime / c.total) * 100)
+                  : 0;
+                const progressLabel = !classProgressAvailable
+                  ? "Sample data"
+                  : !hasProgress
+                    ? "Progress unavailable"
+                    : c.total === 0
+                      ? "No assignments yet"
+                      : `${c.onTime}/${c.total} on time`;
                 return (
                   <li key={c.id} className="class-item">
                     <div className="class-top">
                       <span>
                         <span className="class-name">{c.name}</span>
-                        <span className="class-meta">{c.course} · {c.instructor}</span>
+                        <span className="class-meta">{c.course}</span>
                       </span>
-                      <span className="class-score">{c.onTime}/{c.total} on time</span>
+                      <span className="class-score">{progressLabel}</span>
                     </div>
                     <div className="progress small">
                       <div className="progress-fill" style={{ width: `${percent}%` }} />
@@ -260,6 +357,9 @@ export default function Profile({ view = "student", student, profile, onRename, 
                 onChange={() => toggleSetting("weeklySummary")}
               />
             </div>
+            {notificationState.error && (
+              <p className="field-error" role="alert">{notificationState.error}</p>
+            )}
           </section>
         </div>
       </div>

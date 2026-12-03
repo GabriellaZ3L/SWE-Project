@@ -9,6 +9,14 @@ create table public.creature_options (
 insert into public.creature_options (id, display_name)
 values ('monster', 'Monster');
 
+insert into public.creature_options (id, display_name)
+values
+  ('cat', 'Cat'),
+  ('creature2', 'Creature 2'),
+  ('creature3', 'Creature 3')
+on conflict (id) do update
+  set display_name = excluded.display_name;
+
 -- Profile creation 
 create table profiles (
   id uuid primary key references auth.users (id) on delete cascade,

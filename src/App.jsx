@@ -1,6 +1,23 @@
 import { useState, useEffect } from "react";
 import { supabase } from "./SupabaseClient.js";
-import { logout, getProgress, updateName, getAchievements, ensureProfile } from "./api.js";
+import {
+  logout,
+  getProgress,
+  updateName,
+  getAchievements,
+  ensureProfile,
+  getAssignments,
+  getStaffClasses,
+  getStudentClasses,
+  getClassRoster,
+  setAssignmentComplete,
+  createAssignment as saveAssignment,
+  getAnnouncements,
+  createAnnouncement as saveAnnouncement,
+  markAnnouncementRead,
+  markAnnouncementsRead,
+  setClassCreature,
+} from "./api.js";
 import Sidebar from "./components/Sidebar.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import Announcements from "./pages/Announcements.jsx";
@@ -13,22 +30,22 @@ import { makeBurst } from "./components/confettiBurst.js";
 import * as sample from "./data/sampleData.js";
 import { loadTheme, saveTheme, applyTheme } from "./theme.js";
 
-// Turns a due date like "2026-11-20" into "days from today" (0 = today, 1 = tomorrow).
-function daysUntil(dateText) {
-  const due = new Date(dateText + "T00:00");
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.round((due - today) / (1000 * 60 * 60 * 24));
-}
-
 export default function App() {
   const [user, setUser] = useState(null); // null = not logged in
   const [name, setName] = useState(""); // User's display name from Supabase.
   const [role, setRole] = useState(""); // "student", "professor", or "ta"
   const [page, setPage] = useState("dashboard");
   const [points, setPoints] = useState(0); // Real points from Supabase. Default to 0. Loads after login.
-  const [assignments, setAssignments] = useState(sample.assignments);
-  const [announcements, setAnnouncements] = useState(sample.announcements);
+  const [assignments, setAssignments] = useState([]);
+  const [staffClasses, setStaffClasses] = useState([]);
+  const [roster, setRoster] = useState([]);
+  const [rosterError, setRosterError] = useState("");
+  const [classError, setClassError] = useState("");
+  const [creatureError, setCreatureError] = useState("");
+  const [sampleClassesActive, setSampleClassesActive] = useState(true);
+  const [assignmentError, setAssignmentError] = useState("");
+  const [announcements, setAnnouncements] = useState([]);
+  const [announcementError, setAnnouncementError] = useState("");
   const [achievements, setAchievements] = useState([]);
   const [streak, setStreak] = useState(0);
   const [completed, setCompleted] = useState(0);
@@ -61,6 +78,17 @@ export default function App() {
         setRole("");
         setStreak(0);
         setCompleted(0);
+        setAssignments([]);
+        setStaffClasses([]);
+        setRoster([]);
+        setRosterError("");
+        setMyClasses(sample.classes);
+        setClassError("");
+        setCreatureError("");
+        setSampleClassesActive(true);
+        setAssignmentError("");
+        setAnnouncements([]);
+        setAnnouncementError("");
       }
     }
     checkUser();
@@ -77,6 +105,17 @@ export default function App() {
         setRole("");
         setStreak(0);
         setCompleted(0);
+        setAssignments([]);
+        setStaffClasses([]);
+        setRoster([]);
+        setRosterError("");
+        setMyClasses(sample.classes);
+        setClassError("");
+        setCreatureError("");
+        setSampleClassesActive(true);
+        setAssignmentError("");
+        setAnnouncements([]);
+        setAnnouncementError("");
         }
       }
     const checkStop= supabase.auth.onAuthStateChange(handleChange);
@@ -92,6 +131,14 @@ export default function App() {
     }
 
     async function loadProgress() {
+      // Keep the sample classes available while the real class list loads
+      setMyClasses(sample.classes);
+      setSampleClassesActive(true);
+      setClassError("");
+      setCreatureError("");
+      setRoster([]);
+      setRosterError("");
+
       // The progress view requires a profile row, so make sure one exists first.
       const profileError = await ensureProfile(user.id, user.email);
       if (profileError) {
@@ -100,16 +147,77 @@ export default function App() {
         return;
       }
 
+      try {
+        setAssignments(await getAssignments(user.id));
+        setAssignmentError("");
+      } catch (error) {
+        console.error(error);
+        setAssignments([]);
+        setAssignmentError(`Assignments could not be loaded: ${error.message}`);
+      }
+
+      try {
+        setAnnouncements(await getAnnouncements(user.id));
+        setAnnouncementError("");
+      } catch (error) {
+        console.error(error);
+        setAnnouncements([]);
+        setAnnouncementError(`Announcements could not be loaded: ${error.message}`);
+      }
+
       // Load the profile and progress values after profile setup succeeds.
       const progress = await getProgress();
       if (!progress) return; // couldn't load (check the browser console)
       setName(progress.name);
       setPoints(progress.points);
-      setRole(progress.role);
       // These values come from the user's completed tasks in Supabase.
       setStreak(progress.streak);
       setCompleted(progress.completed);
       setAchievements(await getAchievements());
+
+      if (progress.role === "student") {
+        setStaffClasses([]);
+        setRoster([]);
+        try {
+          setMyClasses(await getStudentClasses());
+          setSampleClassesActive(false);
+        } catch (error) {
+          console.error(error);
+          setMyClasses(sample.classes);
+          setSampleClassesActive(true);
+          setClassError(`Live classes could not be loaded, showing sample classes: ${error.message}`);
+        }
+      } else {
+        setMyClasses([]);
+        setSampleClassesActive(false);
+        setClassError("");
+        try {
+          const classes = await getStaffClasses(user.id);
+          setStaffClasses(classes);
+
+          if (progress.role === "professor") {
+            try {
+              setRoster(await getClassRoster(classes));
+            } catch (error) {
+              console.error(error);
+              const sampleRoster = sample.roster
+                .map((student) => {
+                  const classInfo = classes.find((item) => item.course === student.course);
+                  return classInfo ? { ...student, classId: classInfo.id } : null;
+                })
+                .filter(Boolean);
+              setRoster(sampleRoster);
+              setRosterError(`Live roster could not be loaded, showing sample roster: ${error.message}`);
+            }
+          }
+        } catch (error) {
+          console.error(error);
+          setStaffClasses([]);
+          setRoster([]);
+          setAssignmentError(`Classes could not be loaded: ${error.message}`);
+        }
+      }
+      setRole(progress.role);
     }
 
     loadProgress();
@@ -123,22 +231,54 @@ export default function App() {
     setName(newName.trim());
     return null;
   }
-  // Check or uncheck an assignment.
-  // Finishing on time earns points. Unchecking takes them back.
-  function toggleAssignment(id, event) {
+  // Save a checkbox change, then reload assignments and progress from Supabase.
+  async function toggleAssignment(id, event) {
     const item = assignments.find((a) => a.id === id);
-    const onTime = item.dueInDays >= 0;
+    if (!item) return;
 
-    if (onTime) {
-      const change = item.done ? -item.points : item.points;
-      setPoints(points + change);
-      // Points only go to the creature in THIS assignment's class
-      setMyClasses(myClasses.map((c) => (c.course === item.course ? { ...c, points: c.points + change } : c)));
+    const done = !item.done;
+    setAssignmentError("");
+    try {
+      await setAssignmentComplete(id, done);
+    } catch (error) {
+      console.error(error);
+      setAssignmentError(`Assignment could not be updated: ${error.message}`);
+      return;
     }
-    setAssignments(assignments.map((a) => (a.id === id ? { ...a, done: !a.done } : a)));
 
-    if (!item.done && event) {
-      celebrate(event.target, onTime ? "full" : "small");
+    setAssignments((current) =>
+      current.map((assignment) => (assignment.id === id ? { ...assignment, done } : assignment))
+    );
+
+    if (done && event) {
+      celebrate(event.target, item.dueInDays >= 0 ? "full" : "small");
+    }
+
+    try {
+      const [updatedAssignments, progress] = await Promise.all([
+        getAssignments(user.id),
+        getProgress(),
+      ]);
+      setAssignments(updatedAssignments);
+      if (!progress) {
+        setAssignmentError("Assignment saved, but progress could not be refreshed. Reload the page.");
+        return;
+      }
+      setPoints(progress.points);
+      setStreak(progress.streak);
+      setCompleted(progress.completed);
+      if (role === "student") {
+        try {
+          setMyClasses(await getStudentClasses());
+          setClassError("");
+        } catch (error) {
+          console.error(error);
+          setClassError(`Assignment saved, but per-class progress could not be refreshed: ${error.message}`);
+        }
+      }
+    } catch (error) {
+      console.error(error);
+      setAssignmentError(`Assignment saved, but the latest data could not be loaded: ${error.message}`);
     }
   }
 
@@ -152,42 +292,100 @@ export default function App() {
     }, 1300);
   }
 
-  function markRead(id) {
-    setAnnouncements(announcements.map((n) => (n.id === id ? { ...n, read: true } : n)));
+  async function markRead(id) {
+    setAnnouncementError("");
+    try {
+      await markAnnouncementRead(id, user.id);
+      setAnnouncements(await getAnnouncements(user.id));
+    } catch (error) {
+      console.error(error);
+      setAnnouncementError(`Announcement could not be marked as read: ${error.message}`);
+    }
   }
 
-  function markAllRead() {
-    setAnnouncements(announcements.map((n) => ({ ...n, read: true })));
+  async function markAllRead() {
+    setAnnouncementError("");
+    try {
+      const unreadIds = announcements
+        .filter((announcement) => !announcement.read)
+        .map((announcement) => announcement.id);
+      await markAnnouncementsRead(unreadIds, user.id);
+      setAnnouncements(await getAnnouncements(user.id));
+    } catch (error) {
+      console.error(error);
+      setAnnouncementError(`Announcements could not be marked as read: ${error.message}`);
+    }
   }
 
   // Student picks (or changes) the creature for one class.
-  // TODO (Supabase): save the choice so it's still there after logging out.
-  function chooseCreature(course, creatureId) {
-    setMyClasses(myClasses.map((c) => (c.course === course ? { ...c, creature: creatureId } : c)));
+  async function chooseCreature(classId, creatureId) {
+    const previousCreature = myClasses.find((classInfo) => classInfo.id === classId)?.creature ?? null;
+    setCreatureError("");
+    setMyClasses((current) =>
+      current.map((classInfo) =>
+        classInfo.id === classId ? { ...classInfo, creature: creatureId } : classInfo
+      )
+    );
+
+    if (sampleClassesActive) {
+      return;
+    }
+
+    try {
+      await setClassCreature(user.id, classId, creatureId);
+    } catch (error) {
+      console.error(error);
+      setMyClasses((current) =>
+        current.map((classInfo) =>
+          classInfo.id === classId && classInfo.creature === creatureId
+            ? { ...classInfo, creature: previousCreature }
+            : classInfo
+        )
+      );
+      setCreatureError(`Creature choice could not be saved: ${error.message}`);
+    }
   }
 
-  // Teacher or TA posts a new announcement.
-  // TODO (Supabase): save it to an announcements table so students see it.
-  function createAnnouncement({ course, title, body, pinned }) {
-    const newItem = {
-      id: Date.now(), // a simple unique id for now
-      course,
-      author: name || user.email,
-      title,
-      body,
-      postedAgo: "Just now",
-      pinned,
-      read: false,
-    };
-    setAnnouncements([newItem, ...announcements]);
+  // Save a new announcement, then reload the list from Supabase.
+  async function createAnnouncement(announcement) {
+    setAnnouncementError("");
+    try {
+      await saveAnnouncement(user.id, announcement);
+    } catch (error) {
+      console.error(error);
+      setAnnouncementError(`Announcement could not be posted: ${error.message}`);
+      return error.message;
+    }
+
+    try {
+      setAnnouncements(await getAnnouncements(user.id));
+      return null;
+    } catch (error) {
+      console.error(error);
+      setAnnouncementError(`Announcement was posted, but the list could not be refreshed: ${error.message}`);
+      return null;
+    }
   }
 
-  // Teacher creates a new assignment.
-  // TODO (Supabase): save it to the tasks table.
-  function createAssignment({ course, title, dueDate, points }) {
-    const newItem = { id: Date.now(), title, course, dueInDays: daysUntil(dueDate), points, done: false };
-    const updated = [...assignments, newItem].sort((a, b) => a.dueInDays - b.dueInDays); // soonest first
-    setAssignments(updated);
+  // Save a new assignment, then reload the list from Supabase.
+  async function createAssignment(assignment) {
+    setAssignmentError("");
+    try {
+      await saveAssignment(assignment.classId, assignment);
+    } catch (error) {
+      console.error(error);
+      setAssignmentError(`Assignment could not be created: ${error.message}`);
+      return error.message;
+    }
+
+    try {
+      setAssignments(await getAssignments(user.id));
+      return null;
+    } catch (error) {
+      console.error(error);
+      setAssignmentError(`Assignment was created, but the list could not be refreshed: ${error.message}`);
+      return null;
+    }
   }
 
   // Which view to show, based on the role from Supabase. Supabase calls Teachers "professor".
@@ -197,14 +395,26 @@ export default function App() {
   // FOR TESTING ONLY: lets the "View as" box in the Sidebar switch views.
   function testView(newView) {
     setRole(newView === "teacher" ? "professor" : newView);
+    if (newView === "student" && role !== "student") {
+      setMyClasses(sample.classes);
+      setSampleClassesActive(true);
+      setClassError("");
+    }
+    if (newView === "teacher") {
+      const sampleStaffClasses = sample.staffClasses.map((classInfo) => ({
+        ...classInfo,
+        id: classInfo.course,
+      }));
+      setStaffClasses(sampleStaffClasses);
+      setRoster(sample.roster.map((student) => ({ ...student, classId: student.course })));
+      setRosterError("");
+    }
     setPage("dashboard");
   }
 
-  // Only show assignments and announcements for this person's classes.
-  const myCourses = (isStaff ? sample.staffClasses : myClasses).map((c) => c.course);
-  const visibleAssignments = assignments.filter((a) => myCourses.includes(a.course));
+  // Assignment and announcement queries already limit data to accessible classes.
+  const visibleAssignments = assignments;
   const visibleAnnouncements = announcements
-    .filter((n) => myCourses.includes(n.course))
     .map((n) => (isStaff ? { ...n, read: true } : n)); // "unread" only matters for students
 
   const unreadCount = visibleAnnouncements.filter((n) => !n.read).length;
@@ -229,6 +439,11 @@ if (!user) {
       />
 
       <main className="main">
+        {classError && <p className="field-error" role="alert">{classError}</p>}
+        {creatureError && <p className="field-error" role="alert">{creatureError}</p>}
+        {rosterError && <p className="field-error" role="alert">{rosterError}</p>}
+        {assignmentError && <p className="field-error" role="alert">{assignmentError}</p>}
+        {announcementError && <p className="field-error" role="alert">{announcementError}</p>}
         {page === "dashboard" && !isStaff && (
           <Dashboard
             student={{...sample.student, name: name || user.email, streak}}
@@ -247,7 +462,7 @@ if (!user) {
           <StaffDashboard
             name={name || user.email}
             view={view}
-            classes={sample.staffClasses}
+            classes={staffClasses}
             assignments={visibleAssignments}
             announcements={visibleAnnouncements}
             onCreateAssignment={createAssignment}
@@ -256,7 +471,7 @@ if (!user) {
         )}
 
         {page === "students" && view === "teacher" && (
-          <Roster classes={sample.staffClasses} roster={sample.roster} stages={sample.creatureStages} />
+          <Roster classes={staffClasses} roster={roster} stages={sample.creatureStages} />
         )}
 
         {page === "announcements" && (
@@ -265,20 +480,29 @@ if (!user) {
             onMarkRead={markRead}
             onMarkAllRead={markAllRead}
             canPost={isStaff}
-            classes={sample.staffClasses}
+            classes={staffClasses}
             onPost={createAnnouncement}
           />
         )}
 
+        {/* Pass live account values; flag fallback classes so sample progress is not shown as real */}
         {page === "profile" && (
           <Profile
             view={view}
-            student={sample.student}
-            profile={{ ...sample.profile, fullName: name || user.email, email: user.email, completed }}
+            student={{ streak }}
+            profile={{
+              fullName: name || user.email,
+              email: user.email,
+              role,
+              memberSince: user.created_at,
+              completed,
+            }}
+            userId={user.id}
             onRename={rename}
             points={points}
             stages={sample.creatureStages}
             classes={myClasses}
+            classProgressAvailable={!sampleClassesActive}
             onChooseCreature={chooseCreature}
             badges={achievements}
             theme={theme}

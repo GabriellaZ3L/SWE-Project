@@ -28,7 +28,7 @@ function ClassCreatureCard({ classInfo, stages, onChoose }) {
               type="button"
               className={option.id === creature ? "cc-option selected" : "cc-option"}
               onClick={() => {
-                onChoose(course, option.id);
+                onChoose(classInfo.id, option.id);
                 setChoosing(false);
               }}
             >
@@ -93,7 +93,7 @@ export default function ClassCreatures({ classes, stages, onChoose }) {
       </div>
       <ul className="creature-grid">
         {classes.map((c) => (
-          <ClassCreatureCard key={c.course} classInfo={c} stages={stages} onChoose={onChoose} />
+          <ClassCreatureCard key={c.id} classInfo={c} stages={stages} onChoose={onChoose} />
         ))}
       </ul>
     </section>
