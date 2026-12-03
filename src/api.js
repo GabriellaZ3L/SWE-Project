@@ -27,12 +27,54 @@ export async function login(email, password){
   return null;
 }
 
+// Create the profile row after login if signup or confirmation did not create it.
+export async function ensureProfile(userId, email) {
+  // Look for a profile that belongs to the user who just logged in.
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("id", userId)
+    .maybeSingle();
+
+  // Stop if the profile lookup failed so we do not try to insert blindly.
+  if (error) {
+    console.error(error);
+    return error.message;
+  }
+
+  // A profile already exists, so there is nothing else to create.
+  if (data) {
+    return null;
+  }
+
+  // Use the email name as a starter display name, capped at the database's 25-character limit.
+  const emailName = email ? email.split("@")[0].slice(0, 25) : "";
+  const displayName = emailName || "New Student";
+
+  // Create the missing profile using the authenticated user's ID.
+  const result = await supabase
+    .from("profiles")
+    .insert({
+      id: userId,
+      display_name: displayName,
+    });
+
+  // Return the database error so the caller can stop loading progress.
+  if (result.error) {
+    console.error(result.error);
+    return result.error.message;
+  }
+
+  // Return null to signal that the profile check and creation succeeded.
+  return null;
+}
+
 // Logout function, removes login
 export async function logout(){
   await supabase.auth.signOut();
 }
 
-// Get the logged-in user's name and points from the user_progress table.
+// Get the logged-in user's profile and progress values from the user_progress view.
 export async function getProgress() {
   const { data, error } = await supabase
     .from("user_progress")
@@ -43,6 +85,8 @@ export async function getProgress() {
     console.error(error);
     return null;
   }
+
+  // Convert the database column names into the shorter names used by React.
   return {
     name: data.display_name,
     points: data.points ?? 0,

@@ -3,7 +3,10 @@ create table public.tasks(
   id integer generated always as identity primary key,
   title text not null,
   points integer not null check(points between 0 and 100),
-  due_at timestamptz not null
+  due_at timestamptz not null,
+  -- Track who created the task; Supabase fills this with the signed-in user's ID.
+  author_id uuid default auth.uid()
+    references public.profiles(id) on delete cascade
 );
 
 -- Stores completed assignments

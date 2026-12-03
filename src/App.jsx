@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "./SupabaseClient.js";
-import { logout, getProgress, updateName, getAchievements } from "./api.js";
+import { logout, getProgress, updateName, getAchievements, ensureProfile } from "./api.js";
 import Sidebar from "./components/Sidebar.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import Announcements from "./pages/Announcements.jsx";
@@ -71,11 +71,21 @@ export default function App() {
     }
 
     async function loadProgress() {
+      // The progress view requires a profile row, so make sure one exists first.
+      const profileError = await ensureProfile(user.id, user.email);
+      if (profileError) {
+        // Do not query progress if profile setup failed.
+        console.error(profileError);
+        return;
+      }
+
+      // Load the profile and progress values after profile setup succeeds.
       const progress = await getProgress();
       if (!progress) return; // couldn't load (check the browser console)
       setName(progress.name);
       setPoints(progress.points);
       setRole(progress.role);
+      // These values come from the user's completed tasks in Supabase.
       setStreak(progress.streak);
       setCompleted(progress.completed);
       setAchievements(await getAchievements());

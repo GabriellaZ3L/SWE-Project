@@ -1,4 +1,7 @@
 -- Resets the backend
+-- Remove announcement read records and posts before rebuilding the rest of the schema.
+drop table if exists public.announcement_reads cascade;
+drop table if exists public.announcements cascade;
 drop type if exists public.account_type cascade;
 drop type if exists public.class_role cascade;
 drop table if exists public.profiles cascade;
